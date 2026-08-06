@@ -1,0 +1,1596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Date Night Photobooth</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brandRose: '#e11d48',
+                        softPink: '#f472b6',
+                        mutedRose: '#fda4af',
+                        zincDark: '#09090b',
+                        zincCard: '#18181b',
+                    },
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Font Awesome CDN for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..700;1,400..700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- External Libraries: Canvas Confetti & jsPDF -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #09090b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #e11d48;
+        }
+
+        /* Floating Background Particles */
+        @keyframes subtleFloat {
+            0% {
+                transform: translateY(105vh) scale(0.6) rotate(0deg);
+                opacity: 0;
+            }
+            20% {
+                opacity: 0.25;
+            }
+            80% {
+                opacity: 0.25;
+            }
+            100% {
+                transform: translateY(-10vh) scale(1) rotate(180deg);
+                opacity: 0;
+            }
+        }
+
+        .bg-heart {
+            position: fixed;
+            pointer-events: none;
+            z-index: 0;
+            animation: subtleFloat 16s linear infinite;
+        }
+
+        /* Flash animation */
+        @keyframes flashAnim {
+            0% { opacity: 0; }
+            50% { opacity: 0.95; }
+            100% { opacity: 0; }
+        }
+        .flash-active {
+            animation: flashAnim 0.4s ease-out forwards;
+        }
+
+        /* Countdown Pulse */
+        @keyframes slowCountdownPulse {
+            0% { transform: scale(1.15); opacity: 0.4; }
+            50% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .animate-slow-pulse {
+            animation: slowCountdownPulse 1.2s ease-in-out infinite;
+        }
+
+        /* Printing slot slide animation */
+        @keyframes printSlide {
+            0% {
+                transform: translateY(-20px);
+                opacity: 0;
+            }
+            100% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        .print-animation {
+            animation: printSlide 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Canvas cursor modes */
+        .cursor-draw {
+            cursor: crosshair !important;
+        }
+
+        /* Fully responsive mobile portrait video and canvas optimizations */
+        @media (max-width: 640px) {
+            #webcamContainer {
+                aspect-ratio: 9/16 !important;
+                max-height: 65vh !important;
+                width: 100% !important;
+            }
+            #webcam {
+                object-fit: cover !important;
+            }
+            #photostripContainer {
+                max-width: 100% !important;
+                padding: 12px !important;
+            }
+            #photostripCanvas {
+                max-width: 100% !important;
+                height: auto !important;
+            }
+        }
+
+        @media (min-width: 641px) and (max-width: 1024px) {
+            #webcamContainer {
+                aspect-ratio: 4/3 !important;
+                max-height: 50vh !important;
+            }
+        }
+
+        /* PRINT MEDIA STYLING: Only the photostrip is printed full screen */
+        @media print {
+            body * {
+                visibility: hidden !important;
+            }
+            #finalPhotostripImgContainer, #finalPhotostripImg {
+                visibility: visible !important;
+            }
+            #finalPhotostripImgContainer {
+                position: fixed !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100vw !important;
+                height: 100vh !important;
+                display: flex !important;
+                justify-content: center !important;
+                align-items: center !important;
+                background: white !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            #finalPhotostripImg {
+                max-width: 98vw !important;
+                max-height: 98vh !important;
+                height: 98vh !important;
+                width: auto !important;
+                object-fit: contain !important;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col font-sans relative overflow-x-hidden antialiased selection:bg-rose-500/30">
+
+    <div id="floatingHeartsContainer" class="fixed inset-0 overflow-hidden pointer-events-none z-0"></div>
+
+    <header class="relative z-10 bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-800/80 px-4 py-3 sm:px-6 md:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4">
+        <div class="flex items-center space-x-3 w-full sm:w-auto justify-between sm:justify-start">
+            <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 text-sm">
+                    <i class="fa-solid fa-heart"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-semibold tracking-tight text-zinc-100">LoveSnap Studio</h1>
+                    <p class="text-[10px] sm:text-[11px] text-zinc-400 font-medium">Aesthetic Date Night Photobooth</p>
+                </div>
+            </div>
+
+            <!-- Mobile Gallery Trigger button -->
+            <button onclick="openGalleryModal()" class="sm:hidden px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-700/80 text-rose-300 text-xs font-medium flex items-center gap-1.5">
+                <i class="fa-solid fa-box-archive"></i>
+                <span id="galleryBadgeMobile" class="bg-rose-500/20 text-rose-300 text-[10px] font-bold px-1.5 py-0.2 rounded-full border border-rose-500/30">0</span>
+            </button>
+        </div>
+
+        <!-- Workflow Step Indicator & Desktop Gallery Trigger -->
+        <div class="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-between sm:justify-end overflow-x-auto pb-1 sm:pb-0">
+            <nav class="flex items-center bg-zinc-900/80 rounded-full p-1 border border-zinc-800 text-[11px] sm:text-xs font-medium shrink-0">
+                <div id="stepBtn1" class="step-nav-item flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-full bg-zinc-800 text-zinc-100 shadow-sm transition-all">
+                    <span class="w-4 h-4 rounded-full bg-rose-500/20 text-rose-300 flex items-center justify-center text-[10px] font-bold">1</span>
+                    <span class="hidden xs:inline">Camera</span>
+                </div>
+                <div id="stepBtn2" class="step-nav-item flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-full text-zinc-400 transition-all">
+                    <span class="w-4 h-4 rounded-full bg-zinc-800 flex items-center justify-center text-[10px]">2</span>
+                    <span class="hidden xs:inline">Snap</span>
+                </div>
+                <div id="stepBtn3" class="step-nav-item flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-full text-zinc-400 transition-all">
+                    <span class="w-4 h-4 rounded-full bg-zinc-800 flex items-center justify-center text-[10px]">3</span>
+                    <span class="hidden xs:inline">Customize</span>
+                </div>
+                <div id="stepBtn4" class="step-nav-item flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-full text-zinc-400 transition-all">
+                    <span class="w-4 h-4 rounded-full bg-zinc-800 flex items-center justify-center text-[10px]">4</span>
+                    <span class="hidden xs:inline">Print</span>
+                </div>
+            </nav>
+
+            <button onclick="openGalleryModal()" class="hidden sm:flex px-3.5 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-rose-300 hover:text-rose-200 text-xs font-medium transition-all items-center gap-2 shrink-0">
+                <i class="fa-solid fa-box-archive"></i>
+                <span>Saved Gallery</span>
+                <span id="galleryBadge" class="bg-rose-500/20 text-rose-300 text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-rose-500/30">0</span>
+            </button>
+        </div>
+    </header>
+
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center p-3 sm:p-6 md:p-8 max-w-7xl mx-auto w-full">
+
+        <!-- VIEW 1 & 2: CAMERA & CAPTURE -->
+        <section id="viewCapture" class="w-full flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6 lg:gap-8 transition-all duration-300">
+            
+            <!-- Left Panel: Webcam Preview & Live Overlays -->
+            <div class="w-full lg:w-7/12 flex flex-col items-center">
+                <div id="webcamContainer" class="relative w-full max-w-lg aspect-[4/3] sm:aspect-[4/3] bg-zinc-900 rounded-2xl border border-zinc-800 overflow-hidden shadow-2xl flex items-center justify-center transition-all duration-300">
+                    
+                    <!-- Live Video Element -->
+                    <video id="webcam" autoplay playsinline muted class="w-full h-full object-cover transform -scale-x-100 transition-all duration-300"></video>
+
+                    <!-- Camera Placeholder Overlay -->
+                    <div id="cameraPlaceholder" class="absolute inset-0 bg-zinc-900/95 backdrop-blur-md flex flex-col items-center justify-center text-center p-6 space-y-4">
+                        <div class="w-12 h-12 rounded-full bg-zinc-800 flex items-center justify-center text-rose-400 text-xl border border-zinc-700/50">
+                            <i class="fa-solid fa-camera"></i>
+                        </div>
+                        <div class="space-y-1">
+                            <h3 class="text-base font-semibold text-zinc-100">Enable Webcam</h3>
+                            <p class="text-xs text-zinc-400 max-w-xs leading-relaxed">Grant camera access for live photos or load sample images to design your strip instantly.</p>
+                        </div>
+                        <div class="flex flex-wrap justify-center gap-3 pt-2 w-full max-w-xs">
+                            <button id="btnStartCamera" onclick="initWebcam()" class="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-medium text-xs shadow-sm transition-all flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-video"></i> Enable Camera
+                            </button>
+                            <button onclick="useSamplePhotos()" class="flex-1 px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium text-xs border border-zinc-700/50 transition-all flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-images"></i> Sample Photos
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Countdown Display Overlay -->
+                    <div id="countdownOverlay" class="absolute inset-0 bg-zinc-950/70 backdrop-blur-sm flex flex-col items-center justify-center pointer-events-none hidden">
+                        <span id="countdownNumber" class="text-6xl sm:text-7xl font-bold tracking-tighter text-rose-400 animate-slow-pulse">5</span>
+                        <p id="countdownStatus" class="text-xs sm:text-sm font-medium text-zinc-200 mt-4 tracking-wide px-4 text-center">Get Ready 💕</p>
+                    </div>
+
+                    <!-- Flash Overlay -->
+                    <div id="flashOverlay" class="absolute inset-0 bg-white pointer-events-none opacity-0"></div>
+                </div>
+
+                <!-- Camera Controls & Filter Selection Bar -->
+                <div class="w-full max-w-lg mt-3 bg-zinc-900/80 rounded-xl p-2.5 border border-zinc-800/80 flex flex-col sm:flex-row items-center justify-between gap-2">
+                    <select id="cameraSelect" onchange="initWebcam(this.value)" class="hidden w-full sm:w-auto bg-zinc-800 border border-zinc-700 rounded-lg text-xs text-zinc-200 px-2.5 py-1.5 focus:outline-none focus:border-rose-500">
+                        <option value="">Default Camera</option>
+                    </select>
+
+                    <div class="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto justify-start sm:justify-end pb-1 sm:pb-0">
+                        <span class="text-[11px] font-medium text-zinc-400 uppercase tracking-wider px-1 shrink-0">Filter</span>
+                        <button onclick="setCameraFilter('none')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-500/20 text-rose-300 border border-rose-500/30 transition-all shrink-0">Normal</button>
+                        <button onclick="setCameraFilter('warm')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:bg-zinc-800 transition-all shrink-0">Warm</button>
+                        <button onclick="setCameraFilter('vintage')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:bg-zinc-800 transition-all shrink-0">Retro</button>
+                        <button onclick="setCameraFilter('bw')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:bg-zinc-800 transition-all shrink-0">Mono</button>
+                        <button onclick="setCameraFilter('rose')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:bg-zinc-800 transition-all shrink-0">Soft Glow</button>
+                        <button onclick="setCameraFilter('neon')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:bg-zinc-800 transition-all shrink-0">⚡ Cyber Neon</button>
+                        <button onclick="setCameraFilter('matrix')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:bg-zinc-800 transition-all shrink-0">💚 Matrix</button>
+                        <button onclick="setCameraFilter('alien')" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:bg-zinc-800 transition-all shrink-0">👽 Space Alien</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel: Frame Selection & Timer Controls -->
+            <div class="w-full lg:w-5/12 flex flex-col space-y-4">
+                
+                <!-- Frame Layout Selector -->
+                <div class="bg-zinc-900/80 rounded-2xl p-4 sm:p-5 border border-zinc-800/80 shadow-xl space-y-3">
+                    <h2 class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                        <i class="fa-solid fa-layer-group text-rose-400"></i> Select Layout
+                    </h2>
+                    
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div onclick="selectLayout('strip3')" id="layoutCard-strip3" class="layout-card cursor-pointer rounded-xl p-3 bg-zinc-800/80 border border-rose-500/50 transition-all flex items-center gap-3">
+                            <div class="w-7 h-10 bg-zinc-900 border border-zinc-700 rounded p-0.5 flex flex-col gap-0.5 shrink-0">
+                                <div class="bg-rose-500/30 flex-1 rounded-xs"></div>
+                                <div class="bg-rose-500/30 flex-1 rounded-xs"></div>
+                                <div class="bg-rose-500/30 flex-1 rounded-xs"></div>
+                            </div>
+                            <div>
+                                <h3 class="text-xs font-semibold text-zinc-100">Classic Strip</h3>
+                                <p class="text-[10px] text-zinc-400">3 Snaps</p>
+                            </div>
+                        </div>
+
+                        <div onclick="selectLayout('polaroid')" id="layoutCard-polaroid" class="layout-card cursor-pointer rounded-xl p-3 bg-zinc-900/50 border border-zinc-800/80 hover:border-zinc-700 transition-all flex items-center gap-3">
+                            <div class="w-7 h-10 bg-zinc-900 border border-zinc-700 rounded p-0.5 pb-2 flex flex-col shrink-0">
+                                <div class="bg-rose-500/30 flex-1 rounded-xs"></div>
+                            </div>
+                            <div>
+                                <h3 class="text-xs font-semibold text-zinc-100">Polaroid</h3>
+                                <p class="text-[10px] text-zinc-400">1 Photo</p>
+                            </div>
+                        </div>
+
+                        <div onclick="selectLayout('quad')" id="layoutCard-quad" class="layout-card cursor-pointer rounded-xl p-3 bg-zinc-900/50 border border-zinc-800/80 hover:border-zinc-700 transition-all flex items-center gap-3">
+                            <div class="w-7 h-10 bg-zinc-900 border border-zinc-700 rounded p-0.5 grid grid-cols-2 gap-0.5 shrink-0">
+                                <div class="bg-rose-500/30 rounded-xs"></div>
+                                <div class="bg-rose-500/30 rounded-xs"></div>
+                                <div class="bg-rose-500/30 rounded-xs"></div>
+                                <div class="bg-rose-500/30 rounded-xs"></div>
+                            </div>
+                            <div>
+                                <h3 class="text-xs font-semibold text-zinc-100">Quad Grid</h3>
+                                <p class="text-[10px] text-zinc-400">4 Photos</p>
+                            </div>
+                        </div>
+
+                        <div onclick="selectLayout('dual')" id="layoutCard-dual" class="layout-card cursor-pointer rounded-xl p-3 bg-zinc-900/50 border border-zinc-800/80 hover:border-zinc-700 transition-all flex items-center gap-3">
+                            <div class="w-7 h-10 bg-zinc-900 border border-zinc-700 rounded p-0.5 flex flex-col gap-0.5 justify-center shrink-0">
+                                <div class="bg-rose-500/30 h-3.5 rounded-xs"></div>
+                                <div class="bg-rose-500/30 h-3.5 rounded-xs"></div>
+                            </div>
+                            <div>
+                                <h3 class="text-xs font-semibold text-zinc-100">Romantic Dual</h3>
+                                <p class="text-[10px] text-zinc-400">2 Photos</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-zinc-900/80 rounded-2xl p-4 sm:p-5 border border-zinc-800/80 shadow-xl space-y-4">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-medium text-zinc-300 flex items-center gap-2">
+                            <i class="fa-solid fa-clock text-rose-400"></i> Countdown Speed
+                        </label>
+                        <select id="timerSelect" class="bg-zinc-800 border border-zinc-700 rounded-lg text-xs text-zinc-200 px-3 py-1.5 focus:outline-none focus:border-rose-500">
+                            <option value="3">3 Seconds</option>
+                            <option value="5" selected>5 Seconds</option>
+                            <option value="8">8 Seconds</option>
+                            <option value="10">10 Seconds</option>
+                        </select>
+                    </div>
+
+                    <button id="btnStartCapture" onclick="startPhotoCaptureProcess()" class="w-full py-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-camera"></i>
+                        <span>Start Photobooth Session</span>
+                    </button>
+                    
+                    <p class="text-[11px] text-zinc-500 text-center">
+                        Preview and approve each photo in real-time! 💕
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- PHOTO REVIEW MODAL -->
+        <div id="snapReviewModal" class="fixed inset-0 bg-zinc-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+            <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 sm:p-6 max-w-sm w-full space-y-4 shadow-2xl flex flex-col items-center">
+                <div class="flex items-center justify-between w-full">
+                    <h3 class="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-check text-rose-400"></i> Preview Photo <span id="reviewSnapIndex">1</span>
+                    </h3>
+                    <span class="text-xs text-zinc-400" id="reviewSnapTotal">of 3</span>
+                </div>
+
+                <div class="w-full aspect-[4/3] rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 flex items-center justify-center">
+                    <img id="reviewSnapImg" src="" alt="Photo Preview" class="w-full h-full object-cover">
+                </div>
+
+                <p class="text-xs text-zinc-400 text-center">Are you happy with this pose?</p>
+
+                <div class="grid grid-cols-2 gap-3 w-full">
+                    <button onclick="retakeCurrentSnap()" class="py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium text-xs border border-zinc-700/50 flex items-center justify-center gap-1.5 transition-all">
+                        <i class="fa-solid fa-rotate-left"></i> Retake Shot
+                    </button>
+                    <button onclick="approveCurrentSnap()" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-md flex items-center justify-center gap-1.5 transition-all">
+                        <i class="fa-solid fa-check"></i> Keep & Continue
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: CUSTOMIZATION (3-Column Layout: Left Controls, Center Photostrip Preview, Right Controls) -->
+        <section id="viewDecorate" class="w-full hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start transition-all duration-300">
+            
+            <!-- Left Side: Frame & Typography Controls -->
+            <div class="w-full lg:col-span-4 flex flex-col space-y-4">
+                <div class="bg-zinc-900/90 rounded-xl border border-zinc-800/80 p-2 flex items-center justify-between text-xs font-medium">
+                    <span class="text-xs font-semibold text-zinc-200 px-2 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-rose-400"></i> Frame Customization
+                    </span>
+                </div>
+
+                <div class="bg-zinc-900/80 rounded-2xl p-4 sm:p-5 border border-zinc-800/80 shadow-xl space-y-4">
+                    <div>
+                        <label class="text-xs font-medium text-zinc-300 block mb-2">Frame Background Themes & Colors</label>
+                        <div class="grid grid-cols-4 gap-2">
+                            <button onclick="setFrameTheme('#ffffff', '#18181b', 'solid')" class="h-9 rounded-lg bg-white border border-zinc-300 hover:scale-105 transition-all text-[10px] font-medium text-zinc-800 flex items-center justify-center shadow-sm">Clean White</button>
+                            <button onclick="setFrameTheme('#f4e8e9', '#4a0e17', 'solid')" class="h-9 rounded-lg bg-[#f4e8e9] border border-pink-200 hover:scale-105 transition-all text-[10px] font-medium text-rose-900 flex items-center justify-center shadow-sm">Soft Pink</button>
+                            <button onclick="setFrameTheme('#18181b', '#f472b6', 'solid')" class="h-9 rounded-lg bg-[#18181b] border border-zinc-700 hover:scale-105 transition-all text-[10px] font-medium text-rose-300 flex items-center justify-center shadow-sm">Midnight</button>
+                            <button onclick="setFrameTheme('#3f2328', '#fbcfe8', 'solid')" class="h-9 rounded-lg bg-[#3f2328] border border-rose-900 hover:scale-105 transition-all text-[10px] font-medium text-pink-200 flex items-center justify-center shadow-sm">Rosewood</button>
+                            <button onclick="setFrameTheme('#fef3c7', '#78350f', 'solid')" class="h-9 rounded-lg bg-[#fef3c7] border border-amber-200 hover:scale-105 transition-all text-[10px] font-medium text-amber-900 flex items-center justify-center shadow-sm">Golden Hour</button>
+                            <button onclick="setFrameTheme('#e0e7ff', '#3730a3', 'solid')" class="h-9 rounded-lg bg-[#e0e7ff] border border-indigo-200 hover:scale-105 transition-all text-[10px] font-medium text-indigo-900 flex items-center justify-center shadow-sm">Lavender</button>
+                            <button onclick="setFrameTheme('#0f172a', '#38bdf8', 'gradient-cyber')" class="h-9 rounded-lg bg-gradient-to-br from-indigo-950 via-purple-900 to-slate-950 border border-cyan-500/40 hover:scale-105 transition-all text-[10px] font-medium text-cyan-300 flex items-center justify-center shadow-sm">Cyber Neon</button>
+                            <button onclick="setFrameTheme('#450a0a', '#fca5a5', 'gradient-sunset')" class="h-9 rounded-lg bg-gradient-to-br from-rose-950 via-red-900 to-amber-950 border border-rose-400/40 hover:scale-105 transition-all text-[10px] font-medium text-rose-200 flex items-center justify-center shadow-sm">Sunset Glow</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div>
+                            <label class="text-xs font-medium text-zinc-300 block mb-1">Title / Names (Optional)</label>
+                            <input type="text" id="frameTitleInput" oninput="updatePhotostrip()" value="Alex & Sam 💕" placeholder="Leave empty for no title" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-rose-500">
+                        </div>
+
+                        <div>
+                            <label class="text-xs font-medium text-zinc-300 block mb-1">Subtitle / Date Stamp (Optional)</label>
+                            <input type="text" id="frameSubtitleInput" oninput="updatePhotostrip()" value="Forever & Always • Date Night" placeholder="Leave empty for no subtitle" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-rose-500">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-medium text-zinc-300 block mb-2">Typography & Font Style</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="setFrameFont('Plus Jakarta Sans')" class="py-2 px-3 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-200 font-sans text-xs text-center hover:bg-zinc-700/50">Modern Sans</button>
+                            <button onclick="setFrameFont('Playfair Display')" class="py-2 px-3 rounded-lg border border-zinc-700 bg-zinc-800 text-zinc-200 font-serif text-xs text-center hover:bg-zinc-700/50">Classic Serif</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-3 pt-2">
+                    <button onclick="goToStep(1)" class="w-full px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium text-xs border border-zinc-700/50 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-arrow-left"></i> Retake All
+                    </button>
+                </div>
+            </div>
+
+            <!-- Center Column: Photostrip Canvas Workspace (Hero & Centerpiece) -->
+            <div class="w-full lg:col-span-4 flex flex-col items-center justify-center">
+                <div id="photostripContainer" class="relative bg-zinc-900 p-3 sm:p-4 rounded-2xl border border-zinc-800 shadow-2xl flex flex-col items-center max-w-full overflow-hidden">
+                    
+                    <!-- Canvas Wrapper for stickers overlay -->
+                    <div id="canvasWrapper" class="relative inline-block rounded-lg overflow-hidden max-w-full">
+                        <canvas id="photostripCanvas" class="block rounded-lg shadow-md max-w-full h-auto"></canvas>
+                        <!-- Overlay Draggable Stickers Container -->
+                        <div id="stickersOverlayContainer" class="absolute inset-0 pointer-events-none"></div>
+                    </div>
+                </div>
+
+                <div class="mt-3 flex flex-wrap justify-center gap-3 text-xs text-zinc-500 font-medium text-center">
+                    <span><i class="fa-solid fa-hand-pointer text-rose-400 mr-1"></i> Drag stickers</span>
+                    <span>•</span>
+                    <span><i class="fa-solid fa-pen-line text-rose-400 mr-1"></i> Draw freely</span>
+                </div>
+
+                <div class="w-full max-w-xs mt-4">
+                    <button onclick="proceedToPrintView()" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-md transition-all flex items-center justify-center gap-2">
+                        <span>Print & Export</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Side: Stickers & Doodle Brush Controls -->
+            <div class="w-full lg:col-span-4 flex flex-col space-y-4">
+                
+                <!-- Stickers Section -->
+                <div class="bg-zinc-900/80 rounded-2xl p-4 sm:p-5 border border-zinc-800/80 shadow-xl space-y-3">
+                    <h3 class="text-xs font-semibold text-zinc-200 flex items-center gap-2">
+                        <i class="fa-solid fa-face-smile text-rose-400"></i> Expanded Stickers & Stamps
+                    </h3>
+                    <p class="text-[11px] text-zinc-400">Tap stickers to place and drag them anywhere on your strip.</p>
+                    
+                    <div class="space-y-2">
+                        <span class="text-[11px] font-medium text-zinc-300 block">Romance & Hearts</span>
+                        <div class="flex flex-wrap gap-2 text-2xl">
+                            <button onclick="addEmojiSticker('💖')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">💖</button>
+                            <button onclick="addEmojiSticker('💌')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">💌</button>
+                            <button onclick="addEmojiSticker('🌹')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">🌹</button>
+                            <button onclick="addEmojiSticker('💍')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">💍</button>
+                            <button onclick="addEmojiSticker('🥂')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">🥂</button>
+                            <button onclick="addEmojiSticker('✨')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">✨</button>
+                            <button onclick="addEmojiSticker('🧸')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">🧸</button>
+                            <button onclick="addEmojiSticker('🎀')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">🎀</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 pt-1">
+                        <span class="text-[11px] font-medium text-zinc-300 block">Fun & Celebration</span>
+                        <div class="flex flex-wrap gap-2 text-2xl">
+                            <button onclick="addEmojiSticker('🔥')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">🔥</button>
+                            <button onclick="addEmojiSticker('👑')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">👑</button>
+                            <button onclick="addEmojiSticker('⭐')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">⭐</button>
+                            <button onclick="addEmojiSticker('💋')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">💋</button>
+                            <button onclick="addEmojiSticker('🍓')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">🍓</button>
+                            <button onclick="addEmojiSticker('🧁')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">🧁</button>
+                            <button onclick="addEmojiSticker('🎧')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">🎧</button>
+                            <button onclick="addEmojiSticker('🍀')" class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 transition-all">🍀</button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2 pt-1">
+                        <span class="text-[11px] font-medium text-zinc-300 block">Text Badges</span>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="addTextStamp('YOU & ME')" class="py-1.5 px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-semibold text-[10px]">YOU & ME</button>
+                            <button onclick="addTextStamp('DATE NIGHT')" class="py-1.5 px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-semibold text-[10px]">DATE NIGHT</button>
+                            <button onclick="addTextStamp('SOULMATES')" class="py-1.5 px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-semibold text-[10px]">SOULMATES</button>
+                            <button onclick="addTextStamp('BESTIES')" class="py-1.5 px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-semibold text-[10px]">BESTIES</button>
+                            <button onclick="addTextStamp('VIBES')" class="py-1.5 px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-semibold text-[10px]">VIBES</button>
+                            <button onclick="addTextStamp('FOREVER')" class="py-1.5 px-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-semibold text-[10px]">FOREVER</button>
+                        </div>
+                    </div>
+
+                    <div class="pt-1 flex justify-between items-center text-[11px] text-zinc-500">
+                        <span>Active: <span id="stickerCount" class="text-zinc-300">0</span></span>
+                        <button onclick="clearAllStickers()" class="text-rose-400 hover:underline">Clear All</button>
+                    </div>
+                </div>
+
+                <!-- Doodle Brush Section -->
+                <div class="bg-zinc-900/80 rounded-2xl p-4 sm:p-5 border border-zinc-800/80 shadow-xl space-y-3">
+                    <h3 class="text-xs font-semibold text-zinc-200 flex items-center gap-2">
+                        <i class="fa-solid fa-pen-nib text-rose-400"></i> Doodle Brush
+                    </h3>
+
+                    <div class="flex items-center justify-between">
+                        <label class="text-[11px] font-medium text-zinc-300">Pen Color</label>
+                        <div class="flex gap-2">
+                            <button onclick="setDoodleColor('#e11d48')" class="w-5 h-5 rounded-full bg-rose-600 border border-white/40 hover:scale-110 transition-transform"></button>
+                            <button onclick="setDoodleColor('#f472b6')" class="w-5 h-5 rounded-full bg-pink-400 border border-white/40 hover:scale-110 transition-transform"></button>
+                            <button onclick="setDoodleColor('#fbbf24')" class="w-5 h-5 rounded-full bg-amber-400 border border-white/40 hover:scale-110 transition-transform"></button>
+                            <button onclick="setDoodleColor('#ffffff')" class="w-5 h-5 rounded-full bg-white border border-white/40 hover:scale-110 transition-transform"></button>
+                            <button onclick="setDoodleColor('#18181b')" class="w-5 h-5 rounded-full bg-zinc-900 border border-white/40 hover:scale-110 transition-transform"></button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <label class="text-[11px] font-medium text-zinc-300">Brush Size</label>
+                        <input type="range" id="brushSize" min="2" max="20" value="5" onchange="updateBrushSize()" class="accent-rose-500 w-32">
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-1">
+                        <button onclick="toggleDoodleMode()" id="btnDoodleToggle" class="flex-1 py-2 rounded-lg bg-rose-600 text-white font-medium text-xs flex items-center justify-center gap-1.5 transition-all">
+                            <i class="fa-solid fa-pen"></i> Brush Active
+                        </button>
+                        <button onclick="clearDoodles()" class="py-2 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-medium text-xs border border-zinc-700/50 transition-all">
+                            Clear
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <section id="viewPrint" class="w-full hidden flex-col items-center justify-center space-y-6 max-w-2xl transition-all duration-300">
+            
+            <div class="text-center space-y-1 no-print">
+                <span class="text-[11px] font-semibold text-rose-400 tracking-wider uppercase">Photostrip Complete</span>
+                <h2 class="text-2xl font-semibold text-zinc-100">Your Photostrip Souvenir</h2>
+            </div>
+
+            <!-- Photostrip Dispenser & Large Image Container -->
+            <div id="printableArea" class="w-full bg-zinc-900/90 rounded-2xl p-4 sm:p-8 border border-zinc-800 shadow-2xl flex flex-col items-center justify-center gap-6">
+                
+                <!-- Print Slot Top Indicator -->
+                <div class="w-56 sm:w-64 bg-zinc-950 p-2 rounded-t-xl border-t border-zinc-800 text-center no-print">
+                    <span class="text-[9px] text-zinc-500 tracking-widest uppercase font-mono">PRINT DISPENSER</span>
+                    <div class="w-full h-1 bg-rose-500/40 rounded-full mt-1"></div>
+                </div>
+
+                <!-- Final Photostrip Image (Full View) -->
+                <div id="finalPhotostripImgContainer" class="overflow-hidden p-2 bg-zinc-950 rounded-b-xl border border-zinc-800 shadow-2xl flex items-center justify-center max-w-full">
+                    <img id="finalPhotostripImg" src="" alt="Photostrip Print" class="max-h-[60vh] sm:max-h-[68vh] w-auto rounded-md print-animation object-contain">
+                </div>
+
+                <!-- Photostrip Labels & Details -->
+                <div class="text-center space-y-1 no-print">
+                    <p id="printTitleLabel" class="text-sm font-semibold text-rose-300"></p>
+                    <p id="printDateLabel" class="text-xs text-zinc-400"></p>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-md no-print pt-2">
+                    <button onclick="downloadPhotostripPDF()" class="py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-md flex items-center justify-center gap-2 transition-all">
+                        <i class="fa-solid fa-file-pdf text-sm"></i> Download PDF
+                    </button>
+
+                    <button onclick="downloadPhotostripPNG()" class="py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium text-xs border border-zinc-700/50 flex items-center justify-center gap-2 transition-all">
+                        <i class="fa-solid fa-download"></i> Download PNG
+                    </button>
+
+                    <button onclick="triggerPhysicalPrint()" class="sm:col-span-2 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 font-medium text-xs border border-zinc-700/80 flex items-center justify-center gap-2 transition-all">
+                        <i class="fa-solid fa-print"></i> Print Photostrip (Full Page)
+                    </button>
+
+                    <button onclick="restartPhotobooth()" class="sm:col-span-2 py-2 text-zinc-500 hover:text-zinc-300 font-medium text-xs flex items-center justify-center gap-1 transition-all">
+                        <i class="fa-solid fa-rotate-right"></i> Take Another Strip
+                    </button>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <div id="galleryModal" class="fixed inset-0 bg-zinc-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-6 max-w-2xl w-full max-h-[85vh] flex flex-col space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-box-archive text-rose-400"></i>
+                    <h3 class="text-sm font-semibold text-zinc-100">Saved Photostrips Gallery</h3>
+                </div>
+                <button onclick="closeGalleryModal()" class="text-zinc-400 hover:text-zinc-200 text-base p-1">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Gallery List Grid -->
+            <div id="galleryGrid" class="flex-1 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 pr-1 min-h-[200px]">
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-zinc-800 text-[11px] sm:text-xs text-zinc-500">
+                <span>Stored locally in browser cache</span>
+                <button onclick="clearLocalStorageGallery()" class="text-rose-400 hover:underline">Clear Gallery</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentStep = 1;
+        let selectedLayout = 'strip3';
+        let capturedPhotos = [];
+        let activeCameraFilter = 'none';
+        let isWebcamActive = false;
+        let mediaStream = null;
+
+        // Photo Session Loop State
+        let pendingPhotoIndex = 0;
+        let requiredPhotoCount = 3;
+        let tempSnapData = null;
+
+        // Customization State
+        let frameBgColor = '#ffffff';
+        let frameTextColor = '#18181b';
+        let frameThemeType = 'solid'; // 'solid', 'gradient-cyber', 'gradient-sunset'
+        let frameFontFamily = 'Plus Jakarta Sans';
+        let frameTitle = 'Alex & Sam 💕';
+        let frameSubtitle = 'Forever & Always • Date Night';
+
+        // Decorator Canvas State
+        let doodleColor = '#e11d48';
+        let doodleSize = 5;
+        let isDoodleMode = true;
+        let isDrawing = false;
+        let doodlePaths = [];
+        let currentPath = [];
+        let stickers = [];
+
+        // Audio Effects Synthesizer
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            try {
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'beep') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.2);
+                } else if (type === 'shutter') {
+                    const bufferSize = audioCtx.sampleRate * 0.1;
+                    const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = Math.random() * 2 - 1;
+                    }
+                    const noise = audioCtx.createBufferSource();
+                    noise.buffer = buffer;
+                    const noiseGain = audioCtx.createGain();
+                    noiseGain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+                    noiseGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                    noise.connect(noiseGain);
+                    noiseGain.connect(audioCtx.destination);
+                    noise.start();
+                } else if (type === 'cheer') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.4);
+                    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.4);
+                }
+            } catch (e) {
+                console.log("Audio play error:", e);
+            }
+        }
+
+        function initFloatingHearts() {
+            const container = document.getElementById('floatingHeartsContainer');
+            if (!container) return;
+            const icons = ['💖', '💕', '✨', '🌹', '💌'];
+            for (let i = 0; i < 10; i++) {
+                const heart = document.createElement('div');
+                heart.className = 'bg-heart select-none text-xl';
+                heart.innerText = icons[Math.floor(Math.random() * icons.length)];
+                heart.style.left = `${Math.random() * 100}vw`;
+                heart.style.animationDelay = `${Math.random() * 12}s`;
+                heart.style.animationDuration = `${14 + Math.random() * 10}s`;
+                container.appendChild(heart);
+            }
+        }
+
+        async function populateCameraDevices() {
+            try {
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const videoDevices = devices.filter(d => d.kind === 'videoinput');
+                const select = document.getElementById('cameraSelect');
+                if (!select) return;
+                
+                select.innerHTML = '';
+                videoDevices.forEach((device, index) => {
+                    const option = document.createElement('option');
+                    option.value = device.deviceId;
+                    option.text = device.label || `Camera ${index + 1}`;
+                    select.appendChild(option);
+                });
+                
+                if (videoDevices.length > 0) {
+                    select.classList.remove('hidden');
+                }
+            } catch (e) {
+                console.error("Error enumerating devices:", e);
+            }
+        }
+
+        async function initWebcam(deviceId = null) {
+            try {
+                if (mediaStream) {
+                    mediaStream.getTracks().forEach(track => track.stop());
+                }
+
+                let videoConstraints = deviceId ? { deviceId: { exact: deviceId } } : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' };
+
+                try {
+                    mediaStream = await navigator.mediaDevices.getUserMedia({
+                        video: videoConstraints,
+                        audio: false
+                    });
+                } catch (strictErr) {
+                    console.warn("Falling back to basic camera constraints...", strictErr);
+                    mediaStream = await navigator.mediaDevices.getUserMedia({
+                        video: deviceId ? { deviceId: { exact: deviceId } } : true,
+                        audio: false
+                    });
+                }
+
+                const video = document.getElementById('webcam');
+                video.srcObject = mediaStream;
+                isWebcamActive = true;
+                document.getElementById('cameraPlaceholder').classList.add('hidden');
+
+                await populateCameraDevices();
+            } catch (err) {
+                console.error("Camera unavailable:", err);
+                useSamplePhotos();
+            }
+        }
+
+        function setCameraFilter(filter) {
+            activeCameraFilter = filter;
+            const video = document.getElementById('webcam');
+            
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('bg-rose-500/20', 'text-rose-300', 'border', 'border-rose-500/30');
+                btn.classList.add('text-zinc-400');
+            });
+            event.target.classList.remove('text-zinc-400');
+            event.target.classList.add('bg-rose-500/20', 'text-rose-300', 'border', 'border-rose-500/30');
+
+            if (filter === 'warm') video.style.filter = 'sepia(0.25) saturate(1.2) brightness(1.02)';
+            else if (filter === 'vintage') video.style.filter = 'sepia(0.5) contrast(1.05)';
+            else if (filter === 'bw') video.style.filter = 'grayscale(1) contrast(1.1)';
+            else if (filter === 'rose') video.style.filter = 'hue-rotate(-15deg) saturate(1.2) brightness(1.05)';
+            else if (filter === 'neon') video.style.filter = 'contrast(180%) saturate(250%) hue-rotate(90deg)';
+            else if (filter === 'matrix') video.style.filter = 'sepia(1) hue-rotate(60deg) saturate(300%) contrast(1.5)';
+            else if (filter === 'alien') video.style.filter = 'hue-rotate(240deg) saturate(3) contrast(1.3)';
+            else video.style.filter = 'none';
+        }
+
+        function selectLayout(layout) {
+            selectedLayout = layout;
+            document.querySelectorAll('.layout-card').forEach(card => {
+                card.classList.remove('border-rose-500/50', 'bg-zinc-800/80');
+                card.classList.add('border-zinc-800/80', 'bg-zinc-900/50');
+            });
+            const activeCard = document.getElementById(`layoutCard-${layout}`);
+            if (activeCard) {
+                activeCard.classList.remove('border-zinc-800/80', 'bg-zinc-900/50');
+                activeCard.classList.add('border-rose-500/50', 'bg-zinc-800/80');
+            }
+        }
+
+        function getRequiredPhotoCount() {
+            if (selectedLayout === 'polaroid') return 1;
+            if (selectedLayout === 'dual') return 2;
+            if (selectedLayout === 'strip3') return 3;
+            if (selectedLayout === 'quad') return 4;
+            return 3;
+        }
+
+        async function startPhotoCaptureProcess() {
+            if (!isWebcamActive && capturedPhotos.length === 0) {
+                await initWebcam();
+                if (!isWebcamActive) return;
+            }
+
+            capturedPhotos = [];
+            pendingPhotoIndex = 0;
+            requiredPhotoCount = getRequiredPhotoCount();
+
+            goToStep(2);
+            takeNextPhotoInSequence();
+        }
+
+        async function takeNextPhotoInSequence() {
+            if (pendingPhotoIndex >= requiredPhotoCount) {
+                goToStep(3);
+                updatePhotostrip();
+                return;
+            }
+
+            const timerSetting = parseInt(document.getElementById('timerSelect').value) || 5;
+            const overlay = document.getElementById('countdownOverlay');
+            const numEl = document.getElementById('countdownNumber');
+            const statusEl = document.getElementById('countdownStatus');
+
+            overlay.classList.remove('hidden');
+            statusEl.innerText = `Photo ${pendingPhotoIndex + 1} of ${requiredPhotoCount} — Pose 💕`;
+
+            for (let sec = timerSetting; sec > 0; sec--) {
+                numEl.innerText = sec;
+                playSound('beep');
+                await new Promise(r => setTimeout(r, 1100));
+            }
+
+            tempSnapData = captureCurrentFrameData();
+            playSound('shutter');
+            triggerFlashEffect();
+            overlay.classList.add('hidden');
+
+            showSnapReviewModal();
+        }
+
+        function captureCurrentFrameData() {
+            const video = document.getElementById('webcam');
+            const canvas = document.createElement('canvas');
+            
+            canvas.width = video.videoWidth || 1280;
+            canvas.height = video.videoHeight || 720;
+            const ctx = canvas.getContext('2d');
+
+            ctx.save();
+            ctx.translate(canvas.width, 0);
+            ctx.scale(-1, 1);
+
+            if (activeCameraFilter === 'warm') ctx.filter = 'sepia(0.25) saturate(1.2) brightness(1.02)';
+            else if (activeCameraFilter === 'vintage') ctx.filter = 'sepia(0.5) contrast(1.05)';
+            else if (activeCameraFilter === 'bw') ctx.filter = 'grayscale(1) contrast(1.1)';
+            else if (activeCameraFilter === 'rose') ctx.filter = 'hue-rotate(-15deg) saturate(1.2) brightness(1.05)';
+            else if (activeCameraFilter === 'neon') ctx.filter = 'contrast(180%) saturate(250%) hue-rotate(90deg)';
+            else if (activeCameraFilter === 'matrix') ctx.filter = 'sepia(1) hue-rotate(60deg) saturate(300%) contrast(1.5)';
+            else if (activeCameraFilter === 'alien') ctx.filter = 'hue-rotate(240deg) saturate(3) contrast(1.3)';
+
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            ctx.restore();
+
+            return canvas.toDataURL('image/png');
+        }
+
+        function showSnapReviewModal() {
+            document.getElementById('reviewSnapImg').src = tempSnapData;
+            document.getElementById('reviewSnapIndex').innerText = pendingPhotoIndex + 1;
+            document.getElementById('reviewSnapTotal').innerText = `of ${requiredPhotoCount}`;
+            document.getElementById('snapReviewModal').classList.remove('hidden');
+        }
+
+        function approveCurrentSnap() {
+            document.getElementById('snapReviewModal').classList.add('hidden');
+            capturedPhotos.push(tempSnapData);
+            tempSnapData = null;
+            pendingPhotoIndex++;
+            takeNextPhotoInSequence();
+        }
+
+        function retakeCurrentSnap() {
+            document.getElementById('snapReviewModal').classList.add('hidden');
+            tempSnapData = null;
+            takeNextPhotoInSequence();
+        }
+
+        function triggerFlashEffect() {
+            const flash = document.getElementById('flashOverlay');
+            flash.classList.add('flash-active');
+            setTimeout(() => flash.classList.remove('flash-active'), 400);
+        }
+
+        function useSamplePhotos() {
+            capturedPhotos = [];
+            const sampleCanvas = document.createElement('canvas');
+            sampleCanvas.width = 1200;
+            sampleCanvas.height = 900;
+            const ctx = sampleCanvas.getContext('2d');
+
+            const gradients = [
+                ['#18181b', '#3f2328'],
+                ['#27272a', '#18181b'],
+                ['#3f2328', '#18181b'],
+                ['#18181b', '#27272a']
+            ];
+
+            for (let i = 0; i < 4; i++) {
+                const grad = ctx.createLinearGradient(0, 0, 1200, 900);
+                grad.addColorStop(0, gradients[i][0]);
+                grad.addColorStop(1, gradients[i][1]);
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, 1200, 900);
+
+                ctx.fillStyle = "#f472b6";
+                ctx.font = "bold 48px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText(`Sample Date Snap #${i + 1}`, 600, 430);
+                ctx.font = "24px sans-serif";
+                ctx.fillStyle = "#a1a1aa";
+                ctx.fillText("LoveSnap Studio", 600, 490);
+
+                capturedPhotos.push(sampleCanvas.toDataURL('image/png'));
+            }
+
+            goToStep(3);
+            updatePhotostrip();
+        }
+
+        function setFrameTheme(bgColor, textColor, themeType) {
+            frameBgColor = bgColor;
+            frameTextColor = textColor;
+            frameThemeType = themeType;
+            updatePhotostrip();
+        }
+
+        function setFrameFont(font) {
+            frameFontFamily = font;
+            updatePhotostrip();
+        }
+
+        function updatePhotostrip() {
+            const canvas = document.getElementById('photostripCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            const width = 380;
+            let height = 760;
+            if (selectedLayout === 'polaroid') height = 480;
+            if (selectedLayout === 'dual') height = 600;
+
+            canvas.width = width;
+            canvas.height = height;
+
+            if (frameThemeType === 'gradient-cyber') {
+                const grad = ctx.createLinearGradient(0, 0, width, height);
+                grad.addColorStop(0, '#0f172a');
+                grad.addColorStop(0.5, '#311042');
+                grad.addColorStop(1, '#020617');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, width, height);
+            } else if (frameThemeType === 'gradient-sunset') {
+                const grad = ctx.createLinearGradient(0, 0, width, height);
+                grad.addColorStop(0, '#450a0a');
+                grad.addColorStop(0.5, '#7f1d1d');
+                grad.addColorStop(1, '#451a03');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, width, height);
+            } else {
+                ctx.fillStyle = frameBgColor;
+                ctx.fillRect(0, 0, width, height);
+            }
+
+            const pad = 18;
+            const titleInput = document.getElementById('frameTitleInput').value.trim();
+            const subtitleInput = document.getElementById('frameSubtitleInput').value.trim();
+
+            // Calculate layout heights based on whether title/subtitle are present
+            let bottomReserved = 20;
+            if (titleInput) bottomReserved += 30;
+            if (subtitleInput) bottomReserved += 18;
+
+            const availableHeight = height - pad - bottomReserved;
+
+            if (selectedLayout === 'strip3' && capturedPhotos.length >= 3) {
+                const photoH = (availableHeight - (pad * 3)) / 3;
+                const photoW = width - (pad * 2);
+
+                for (let i = 0; i < 3; i++) {
+                    const img = new Image();
+                    img.src = capturedPhotos[i];
+                    const y = pad + i * (photoH + pad);
+                    drawContainedImage(ctx, img, pad, y, photoW, photoH, 8);
+                }
+            } else if (selectedLayout === 'polaroid' && capturedPhotos.length >= 1) {
+                const photoW = width - (pad * 2);
+                const photoH = availableHeight - pad;
+                const img = new Image();
+                img.src = capturedPhotos[0];
+                drawContainedImage(ctx, img, pad, pad, photoW, Math.max(photoH, 200), 8);
+            } else if (selectedLayout === 'quad' && capturedPhotos.length >= 4) {
+                const photoW = (width - (pad * 3)) / 2;
+                const photoH = (availableHeight - (pad * 3)) / 2;
+
+                for (let i = 0; i < 4; i++) {
+                    const img = new Image();
+                    img.src = capturedPhotos[i];
+                    const row = Math.floor(i / 2);
+                    const col = i % 2;
+                    const x = pad + col * (photoW + pad);
+                    const y = pad + row * (photoH + pad);
+                    drawContainedImage(ctx, img, x, y, photoW, photoH, 8);
+                }
+            } else if (selectedLayout === 'dual' && capturedPhotos.length >= 2) {
+                const photoW = width - (pad * 2);
+                const photoH = (availableHeight - (pad * 2)) / 2;
+
+                for (let i = 0; i < 2; i++) {
+                    const img = new Image();
+                    img.src = capturedPhotos[i];
+                    const y = pad + i * (photoH + pad);
+                    drawContainedImage(ctx, img, pad, y, photoW, photoH, 12);
+                }
+            }
+
+            ctx.fillStyle = frameTextColor;
+            ctx.textAlign = "center";
+            
+            let currentTextY = height - bottomReserved + 15;
+
+            if (titleInput) {
+                ctx.font = `600 20px "${frameFontFamily}", sans-serif`;
+                ctx.fillText(titleInput, width / 2, currentTextY);
+                currentTextY += 22;
+            }
+
+            if (subtitleInput) {
+                ctx.font = `500 11px "${frameFontFamily}", sans-serif`;
+                ctx.globalAlpha = 0.7;
+                ctx.fillText(subtitleInput, width / 2, currentTextY);
+                ctx.globalAlpha = 1.0;
+            }
+
+            renderDoodlesOnCanvas(ctx);
+        }
+
+        function drawContainedImage(ctx, img, x, y, w, h, radius) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.arcTo(x + w, y, x + w, y + h, radius);
+            ctx.arcTo(x + w, y + h, x, y + h, radius);
+            ctx.arcTo(x, y + h, x, y, radius);
+            ctx.arcTo(x, y, x + w, y, radius);
+            ctx.closePath();
+            ctx.clip();
+
+            ctx.fillStyle = '#09090b';
+            ctx.fillRect(x, y, w, h);
+
+            if (img.complete && img.naturalWidth !== 0) {
+                const imgRatio = img.naturalWidth / img.naturalHeight;
+                const containerRatio = w / h;
+                let drawW = w;
+                let drawH = h;
+                let offsetX = x;
+                let offsetY = y;
+
+                if (imgRatio > containerRatio) {
+                    drawH = w / imgRatio;
+                    offsetY = y + (h - drawH) / 2;
+                } else {
+                    drawW = h * imgRatio;
+                    offsetX = x + (w - drawW) / 2;
+                }
+
+                ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+            } else {
+                img.onload = () => {
+                    updatePhotostrip();
+                };
+            }
+
+            ctx.restore();
+        }
+
+        function enableDoodleMode(enable) {
+            isDoodleMode = enable;
+            const btn = document.getElementById('btnDoodleToggle');
+            const canvas = document.getElementById('photostripCanvas');
+            if (!canvas) return;
+
+            if (isDoodleMode) {
+                if (btn) {
+                    btn.classList.add('bg-rose-600', 'text-white');
+                    btn.classList.remove('bg-zinc-800');
+                    btn.innerHTML = `<i class="fa-solid fa-pen"></i> Brush Active`;
+                }
+                canvas.classList.add('cursor-draw');
+                canvas.style.touchAction = 'none';
+            } else {
+                if (btn) {
+                    btn.classList.remove('bg-rose-600', 'text-white');
+                    btn.classList.add('bg-zinc-800');
+                    btn.innerHTML = `<i class="fa-solid fa-pen"></i> Enable Brush`;
+                }
+                canvas.classList.remove('cursor-draw');
+                canvas.style.touchAction = 'auto';
+            }
+        }
+
+        function toggleDoodleMode() {
+            enableDoodleMode(!isDoodleMode);
+        }
+
+        function setDoodleColor(color) {
+            doodleColor = color;
+        }
+
+        function updateBrushSize() {
+            doodleSize = parseInt(document.getElementById('brushSize').value) || 5;
+        }
+
+        function clearDoodles() {
+            doodlePaths = [];
+            updatePhotostrip();
+        }
+
+        function initDoodleListeners() {
+            const canvas = document.getElementById('photostripCanvas');
+            if (!canvas) return;
+
+            const getCanvasCoords = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+
+                let clientX, clientY;
+                if (e.touches && e.touches.length > 0) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                } else if (e.changedTouches && e.changedTouches.length > 0) {
+                    clientX = e.changedTouches[0].clientX;
+                    clientY = e.changedTouches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+
+                return {
+                    x: (clientX - rect.left) * scaleX,
+                    y: (clientY - rect.top) * scaleY
+                };
+            };
+
+            const startDraw = (e) => {
+                if (!isDoodleMode) return;
+                isDrawing = true;
+                const coords = getCanvasCoords(e);
+                currentPath = [{ x: coords.x, y: coords.y, color: doodleColor, size: doodleSize }];
+
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = doodleColor;
+                ctx.beginPath();
+                ctx.arc(coords.x, coords.y, doodleSize / 2, 0, Math.PI * 2);
+                ctx.fill();
+            };
+
+            const moveDraw = (e) => {
+                if (!isDrawing || !isDoodleMode) return;
+                e.preventDefault();
+                const coords = getCanvasCoords(e);
+                currentPath.push({ x: coords.x, y: coords.y, color: doodleColor, size: doodleSize });
+                
+                const ctx = canvas.getContext('2d');
+                renderSinglePath(ctx, currentPath);
+            };
+
+            const stopDraw = () => {
+                if (isDrawing) {
+                    isDrawing = false;
+                    if (currentPath.length > 0) {
+                        doodlePaths.push([...currentPath]);
+                    }
+                    currentPath = [];
+                }
+            };
+
+            canvas.addEventListener('mousedown', startDraw);
+            canvas.addEventListener('mousemove', moveDraw);
+            window.addEventListener('mouseup', stopDraw);
+
+            canvas.addEventListener('touchstart', startDraw, { passive: false });
+            canvas.addEventListener('touchmove', moveDraw, { passive: false });
+            window.addEventListener('touchend', stopDraw);
+        }
+
+        function renderSinglePath(ctx, path) {
+            if (!path || path.length === 0) return;
+            if (path.length === 1) {
+                ctx.fillStyle = path[0].color;
+                ctx.beginPath();
+                ctx.arc(path[0].x, path[0].y, path[0].size / 2, 0, Math.PI * 2);
+                ctx.fill();
+                return;
+            }
+
+            ctx.beginPath();
+            ctx.strokeStyle = path[0].color;
+            ctx.lineWidth = path[0].size;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.moveTo(path[0].x, path[0].y);
+
+            for (let i = 1; i < path.length; i++) {
+                ctx.lineTo(path[i].x, path[i].y);
+            }
+            ctx.stroke();
+        }
+
+        function renderDoodlesOnCanvas(ctx) {
+            doodlePaths.forEach(path => renderSinglePath(ctx, path));
+        }
+
+        function addEmojiSticker(emoji) {
+            const container = document.getElementById('stickersOverlayContainer');
+            if (!container) return;
+            const stickerEl = document.createElement('div');
+            stickerEl.className = 'absolute text-3xl cursor-grab select-none pointer-events-auto transform transition-transform hover:scale-110 active:cursor-grabbing group flex items-center justify-center p-1';
+            stickerEl.dataset.type = 'emoji';
+            stickerEl.innerHTML = `
+                <span class="sticker-content">${emoji}</span>
+                <button onclick="this.parentElement.remove(); updateStickerCount();" class="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shadow">✕</button>
+            `;
+            stickerEl.style.left = '40%';
+            stickerEl.style.top = '40%';
+
+            makeElementDraggable(stickerEl);
+            container.appendChild(stickerEl);
+            stickers.push(stickerEl);
+            updateStickerCount();
+        }
+
+        function addTextStamp(text) {
+            const container = document.getElementById('stickersOverlayContainer');
+            if (!container) return;
+            const stickerEl = document.createElement('div');
+            stickerEl.className = 'absolute bg-zinc-900/90 text-rose-300 font-bold text-[10px] tracking-wider px-2 py-1 rounded border border-rose-500/40 shadow-md cursor-grab select-none pointer-events-auto active:cursor-grabbing group flex items-center justify-center';
+            stickerEl.dataset.type = 'text';
+            stickerEl.innerHTML = `
+                <span class="sticker-content">${text}</span>
+                <button onclick="this.parentElement.remove(); updateStickerCount();" class="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shadow">✕</button>
+            `;
+            stickerEl.style.left = '35%';
+            stickerEl.style.top = '50%';
+
+            makeElementDraggable(stickerEl);
+            container.appendChild(stickerEl);
+            stickers.push(stickerEl);
+            updateStickerCount();
+        }
+
+        function clearAllStickers() {
+            const container = document.getElementById('stickersOverlayContainer');
+            if (container) container.innerHTML = '';
+            stickers = [];
+            updateStickerCount();
+        }
+
+        function updateStickerCount() {
+            const container = document.getElementById('stickersOverlayContainer');
+            const activeCount = container ? container.querySelectorAll('.sticker-content').length : 0;
+            document.getElementById('stickerCount').innerText = activeCount;
+        }
+
+        function makeElementDraggable(elmnt) {
+            let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+
+            const dragMouseDown = (e) => {
+                if (e.target.tagName === 'BUTTON') return;
+                e.preventDefault();
+                pos3 = e.clientX || (e.touches && e.touches[0].clientX);
+                pos4 = e.clientY || (e.touches && e.touches[0].clientY);
+
+                document.onmouseup = closeDragElement;
+                document.onmousemove = elementDrag;
+                document.ontouchend = closeDragElement;
+                document.ontouchmove = elementDrag;
+            };
+
+            const elementDrag = (e) => {
+                e.preventDefault();
+                const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+                const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+
+                pos1 = pos3 - clientX;
+                pos2 = pos4 - clientY;
+                pos3 = clientX;
+                pos4 = clientY;
+
+                elmnt.style.top = (elmnt.offsetTop - pos2) + "px";
+                elmnt.style.left = (elmnt.offsetLeft - pos1) + "px";
+            };
+
+            const closeDragElement = () => {
+                document.onmouseup = null;
+                document.onmousemove = null;
+                document.ontouchend = null;
+                document.ontouchmove = null;
+            };
+
+            elmnt.onmousedown = dragMouseDown;
+            elmnt.ontouchstart = dragMouseDown;
+        }
+
+        function goToStep(stepNumber) {
+            currentStep = stepNumber;
+
+            for (let i = 1; i <= 4; i++) {
+                const btn = document.getElementById(`stepBtn${i}`);
+                if (i === stepNumber) {
+                    btn.classList.remove('text-zinc-400');
+                    btn.classList.add('bg-zinc-800', 'text-zinc-100');
+                } else {
+                    btn.classList.remove('bg-zinc-800', 'text-zinc-100');
+                    btn.classList.add('text-zinc-400');
+                }
+            }
+
+            document.getElementById('viewCapture').classList.add('hidden');
+            document.getElementById('viewDecorate').classList.add('hidden');
+            document.getElementById('viewPrint').classList.add('hidden');
+
+            if (stepNumber === 1 || stepNumber === 2) {
+                document.getElementById('viewCapture').classList.remove('hidden');
+            } else if (stepNumber === 3) {
+                document.getElementById('viewDecorate').classList.remove('hidden');
+                updatePhotostrip();
+            } else if (stepNumber === 4) {
+                document.getElementById('viewPrint').classList.remove('hidden');
+            }
+        }
+
+        function proceedToPrintView() {
+            const mainCanvas = document.getElementById('photostripCanvas');
+            const exportCanvas = document.createElement('canvas');
+            exportCanvas.width = mainCanvas.width;
+            exportCanvas.height = mainCanvas.height;
+            const ctx = exportCanvas.getContext('2d');
+
+            ctx.drawImage(mainCanvas, 0, 0);
+
+            const container = document.getElementById('stickersOverlayContainer');
+            if (container) {
+                const containerRect = container.getBoundingClientRect();
+                const scaleX = exportCanvas.width / containerRect.width;
+                const scaleY = exportCanvas.height / containerRect.height;
+
+                const stickerElems = container.querySelectorAll('.group');
+                stickerElems.forEach(sticker => {
+                    const rect = sticker.getBoundingClientRect();
+                    const left = (rect.left - containerRect.left) * scaleX;
+                    const top = (rect.top - containerRect.top) * scaleY;
+
+                    const span = sticker.querySelector('.sticker-content');
+                    if (!span) return;
+                    const text = span.innerText;
+
+                    if (sticker.dataset.type === 'text') {
+                        ctx.font = `bold ${13 * scaleX}px sans-serif`;
+                        ctx.fillStyle = '#f472b6';
+                        ctx.fillText(text, left + (6 * scaleX), top + (16 * scaleY));
+                    } else {
+                        ctx.font = `${30 * scaleX}px sans-serif`;
+                        ctx.fillText(text, left, top + (26 * scaleY));
+                    }
+                });
+            }
+
+            const finalDataUrl = exportCanvas.toDataURL('image/png');
+            document.getElementById('finalPhotostripImg').src = finalDataUrl;
+
+            const title = document.getElementById('frameTitleInput').value || 'LoveSnap Date';
+            const subtitle = document.getElementById('frameSubtitleInput').value || new Date().toLocaleDateString();
+
+            document.getElementById('printTitleLabel').innerText = title;
+            document.getElementById('printDateLabel').innerText = subtitle;
+
+            savePhotostripToLocalStorage({
+                id: Date.now(),
+                title: title,
+                subtitle: subtitle,
+                dataUrl: finalDataUrl,
+                date: new Date().toLocaleString()
+            });
+
+            goToStep(4);
+            playSound('cheer');
+            confetti({
+                particleCount: 50,
+                spread: 60,
+                origin: { y: 0.6 }
+            });
+        }
+
+        function savePhotostripToLocalStorage(item) {
+            try {
+                let gallery = JSON.parse(localStorage.getItem('lovesnap_gallery') || '[]');
+                gallery.unshift(item);
+                if (gallery.length > 20) gallery.pop();
+                localStorage.setItem('lovesnap_gallery', JSON.stringify(gallery));
+                updateGalleryBadgeCount();
+            } catch (e) {
+                console.error("Local storage error:", e);
+            }
+        }
+
+        function updateGalleryBadgeCount() {
+            try {
+                let gallery = JSON.parse(localStorage.getItem('lovesnap_gallery') || '[]');
+                const count = gallery.length;
+                document.getElementById('galleryBadge').innerText = count;
+                document.getElementById('galleryBadgeMobile').innerText = count;
+            } catch (e) {
+                document.getElementById('galleryBadge').innerText = '0';
+                document.getElementById('galleryBadgeMobile').innerText = '0';
+            }
+        }
+
+        function openGalleryModal() {
+            const grid = document.getElementById('galleryGrid');
+            grid.innerHTML = '';
+
+            try {
+                let gallery = JSON.parse(localStorage.getItem('lovesnap_gallery') || '[]');
+
+                if (gallery.length === 0) {
+                    grid.innerHTML = `
+                        <div class="col-span-full py-12 text-center text-zinc-500 space-y-2">
+                            <i class="fa-solid fa-images text-2xl text-zinc-700"></i>
+                            <p class="text-xs">No saved photostrips yet.</p>
+                        </div>
+                    `;
+                } else {
+                    gallery.forEach(item => {
+                        const card = document.createElement('div');
+                        card.className = 'bg-zinc-950 p-2.5 rounded-xl border border-zinc-800 flex flex-col space-y-2 items-center text-center hover:border-zinc-700 transition-all';
+                        card.innerHTML = `
+                            <img src="${item.dataUrl}" class="w-full h-32 sm:h-36 object-cover rounded-lg border border-zinc-800">
+                            <div class="w-full text-left truncate">
+                                <h4 class="text-xs font-semibold text-zinc-200 truncate">${item.title}</h4>
+                                <p class="text-[10px] text-zinc-500 truncate">${item.date}</p>
+                            </div>
+                            <button onclick="downloadImageDirectly('${item.dataUrl}', '${item.title}')" class="w-full py-1.5 rounded bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-[10px] font-medium border border-rose-500/30 flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-download"></i> Save PNG
+                            </button>
+                        `;
+                        grid.appendChild(card);
+                    });
+                }
+            } catch (e) {
+                console.error("Gallery render error:", e);
+            }
+
+            document.getElementById('galleryModal').classList.remove('hidden');
+        }
+
+        function closeGalleryModal() {
+            document.getElementById('galleryModal').classList.add('hidden');
+        }
+
+        function clearLocalStorageGallery() {
+            localStorage.removeItem('lovesnap_gallery');
+            openGalleryModal();
+            updateGalleryBadgeCount();
+        }
+
+        function downloadImageDirectly(dataUrl, title) {
+            const link = document.createElement('a');
+            link.download = `${title.replace(/\s+/g, '-')}-${Date.now()}.png`;
+            link.href = dataUrl;
+            link.click();
+        }
+
+        function downloadPhotostripPDF() {
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const photostripImg = document.getElementById('finalPhotostripImg').src;
+
+            pdf.setFillColor(24, 24, 27);
+            pdf.rect(0, 0, 210, 297, 'F');
+
+            pdf.setTextColor(244, 114, 182);
+            pdf.setFontSize(22);
+            pdf.text("LoveSnap Studio", 105, 20, { align: 'center' });
+
+            pdf.setTextColor(161, 161, 170);
+            pdf.setFontSize(10);
+            pdf.text("Aesthetic Date Night Photobooth", 105, 26, { align: 'center' });
+
+            pdf.addImage(photostripImg, 'PNG', 55, 35, 100, 240);
+            pdf.save(`LoveSnap-DateNight-${Date.now()}.pdf`);
+        }
+
+        function triggerPhysicalPrint() {
+            window.print();
+        }
+
+        function downloadPhotostripPNG() {
+            const img = document.getElementById('finalPhotostripImg');
+            downloadImageDirectly(img.src, 'LoveSnap-DateNight');
+        }
+
+        function restartPhotobooth() {
+            capturedPhotos = [];
+            clearAllStickers();
+            clearDoodles();
+            
+            selectedLayout = 'strip3';
+            selectLayout('strip3');
+
+            const titleInput = document.getElementById('frameTitleInput');
+            const subtitleInput = document.getElementById('frameSubtitleInput');
+            if (titleInput) titleInput.value = 'Alex & Sam 💕';
+            if (subtitleInput) subtitleInput.value = 'Forever & Always • Date Night';
+
+            frameBgColor = '#ffffff';
+            frameTextColor = '#18181b';
+            frameThemeType = 'solid';
+            frameFontFamily = 'Plus Jakarta Sans';
+
+            const timerSelect = document.getElementById('timerSelect');
+            if (timerSelect) timerSelect.value = '5';
+
+            goToStep(1);
+        }
+
+        window.onload = function () {
+            initFloatingHearts();
+            initDoodleListeners();
+            selectLayout('strip3');
+            updateGalleryBadgeCount();
+        };
+    </script>
+</body>
+</html>
